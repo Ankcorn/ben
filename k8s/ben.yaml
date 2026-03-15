@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ben-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ben
+  annotations:
+    source: "https://github.com/Ankcorn/ben"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ben
+  template:
+    metadata:
+      labels:
+        app: ben
+    spec:
+      containers:
+        - name: ben
+          image: registry.berry.lan/ben:latest
+          env:
+            - name: WORKSPACE_ROOT
+              value: /app/workspace
+            - name: WHATSAPP_AUTH_DIR
+              value: /app/workspace/auth
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ben-secret
+                  key: ANTHROPIC_API_KEY
+          resources:
+            requests:
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: ben-data
+              mountPath: /app/workspace
+      volumes:
+        - name: ben-data
+          persistentVolumeClaim:
+            claimName: ben-data
