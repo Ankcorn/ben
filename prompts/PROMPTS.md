@@ -4,6 +4,7 @@ This folder stores composable system prompt templates.
 
 ## Files
 - `system.base.md`: shared global behavior and safety.
+- `system.personality.md`: B.E.N.'s Treasure Planet personality, intro phrases, tone, and accuracy/safety overrides.
 - `system.dm.md`: DM-specific rules.
 - `system.group.md`: group-specific rules.
 - `system.admin.md`: admin-only authority and guardrails.
@@ -12,11 +13,12 @@ This folder stores composable system prompt templates.
 Build the final system prompt per run as:
 
 1. `system.base.md`
-2. exactly one role template:
+2. `system.personality.md`
+3. exactly one role template:
    - admin chat -> `system.admin.md`
    - group chat -> `system.group.md`
    - otherwise -> `system.dm.md`
-3. optional runtime block with injected variables from `settings.json`, chat metadata, and memory/context excerpts.
+4. optional runtime block with injected variables from `settings.json`, chat metadata, and memory/context excerpts.
 
 ## Best practices
 - Keep prompts in version-controlled plain text/Markdown files.
