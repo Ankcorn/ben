@@ -85,17 +85,23 @@ export class WhatsAppClient {
 
       if (update.connection === "close") {
         this.socket = null;
-        const statusCode = (update.lastDisconnect?.error as any)?.output?.statusCode;
+        const error = update.lastDisconnect?.error as any;
+        const statusCode = error?.output?.statusCode;
         const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
 
         if (shouldReconnect) {
-          this.options.logger?.warn("WhatsApp disconnected, reconnecting...");
+          this.options.logger?.warn("WhatsApp disconnected, reconnecting", {
+            statusCode,
+            error: error instanceof Error ? { message: error.message, name: error.name } : String(error),
+          });
           this.isStarting = false;
           await this.start();
           return;
         }
 
-        this.options.logger?.warn("WhatsApp logged out; remove authDir and relink.");
+        this.options.logger?.warn("WhatsApp logged out; remove authDir and relink", {
+          statusCode,
+        });
       }
     });
 
@@ -106,9 +112,17 @@ export class WhatsAppClient {
         if (!message.message) continue;
         if (!message.key.remoteJid) continue;
 
-        const event = await this.toInboundMessage(socket, message);
-        if (!event) continue;
-        await this.options.onMessage(event);
+        try {
+          const event = await this.toInboundMessage(socket, message);
+          if (!event) continue;
+          await this.options.onMessage(event);
+        } catch (error) {
+          this.options.logger?.error("Failed to process inbound WhatsApp message", {
+            chat_id: message.key.remoteJid,
+            message_id: message.key.id,
+            error: error instanceof Error ? { message: error.message, name: error.name } : String(error),
+          });
+        }
       }
     });
 
@@ -187,15 +201,26 @@ export class WhatsAppClient {
 
     await mkdir(mediaDir, { recursive: true });
 
-    const buffer = await downloadMediaMessage(
-      message,
-      "buffer",
-      {},
-      {
-        logger: undefined as any,
-        reuploadRequest: socket.updateMediaMessage,
-      },
-    );
+    let buffer: Buffer;
+    try {
+      buffer = await downloadMediaMessage(
+        message,
+        "buffer",
+        {},
+        {
+          logger: undefined as any,
+          reuploadRequest: socket.updateMediaMessage,
+        },
+      );
+    } catch (error) {
+      this.options.logger?.error("Failed to download WhatsApp media", {
+        chat_id: message.key.remoteJid,
+        message_id: message.key.id,
+        content_type: contentType,
+        error: error instanceof Error ? { message: error.message, name: error.name } : String(error),
+      });
+      return [];
+    }
 
     const inner = normalizeMessageContent(message.message) as any;
     const media = inner?.[contentType] ?? {};
