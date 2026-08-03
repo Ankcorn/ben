@@ -140,13 +140,21 @@ async function bootstrap(): Promise<void> {
       return join(store.getChatDir(chatId), "attachments");
     },
     onMessage: async (message) => {
-      await store.loadMemory(message.chatId);
-      await store.updateSettings(message.chatId, {
-        is_group: message.isGroup,
-        last_sender_id: message.senderId || undefined,
-        last_sender_name: message.senderName,
-      });
-      await store.appendLog(message.chatId, toLogRecord(message));
+      try {
+        await store.loadMemory(message.chatId);
+        await store.updateSettings(message.chatId, {
+          is_group: message.isGroup,
+          last_sender_id: message.senderId || undefined,
+          last_sender_name: message.senderName,
+        });
+        await store.appendLog(message.chatId, toLogRecord(message));
+      } catch (error) {
+        console.error("Failed to process inbound message", {
+          chat_id: message.chatId,
+          message_id: message.messageId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
     },
   });
 

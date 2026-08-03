@@ -92,8 +92,18 @@ export class BENAgent {
       return disabled;
     }
 
-    await this.agent.prompt(event.text);
-    await persistContextMessages(this.contextFile, this.agent.state.messages);
+    try {
+      await this.agent.prompt(event.text);
+      await persistContextMessages(this.contextFile, this.agent.state.messages);
+    } catch (error) {
+      await this.store.appendLog(this.chatId, {
+        ts: new Date().toISOString(),
+        run_id: runId,
+        type: "agent_error",
+        error: error instanceof Error ? { message: error.message, name: error.name } : String(error),
+      });
+      throw error;
+    }
 
     const finalText = extractLastAssistantText(this.agent.state.messages);
 
